@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f3"><title>Life Agent — your calm command center</title>
+  <script>try{const t=localStorage.getItem('lifeagent-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark-mode',t==='dark')}catch{document.documentElement.dataset.theme='light';document.documentElement.classList.remove('dark-mode')}</script>
+  <link rel="stylesheet" href="/assets/styles.css?v=features1">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="Life Agent overview"><span class="brand-mark">✳</span><span><b>life<span class="brand-light">agent</span></b><small>YOUR CALM COMMAND CENTER</small></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-link active" data-view="overview"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-link" data-view="assistant"><span class="nav-icon">✧</span>AI assistant<span class="nav-dot"></span></button>
+        <button class="nav-link" data-view="tasks"><span class="nav-icon">☷</span>Tasks<span class="nav-count" id="taskNavCount">0</span></button>
+        <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
+        <button class="nav-link" data-view="planning"><span class="nav-icon">◷</span>Daily plan</button>
+        <div class="side-label side-label-spaced">PERSONAL</div>
+        <button class="nav-link" data-view="documents"><span class="nav-icon">▣</span>Documents</button>
+        <button class="nav-link" data-view="activity"><span class="nav-icon">↗</span>Activity</button>
+        <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-card"><div class="privacy-icon">◉</div><div><b>Your data stays yours</b><span>Local & private by design</span></div><span class="privacy-check">✓</span></div>
+        <div class="profile-row"><div class="avatar">Y</div><div><b>Your workspace</b><span>Personal account</span></div><button class="icon-button" data-view="settings" aria-label="Settings">•••</button></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu icon-button" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div class="breadcrumbs"><span>Workspace</span><i>/</i><b id="crumb">Overview</b></div>
+        <div class="top-actions"><div class="system-status"><span class="status-pulse"></span><span id="connectionLabel">Local system ready</span></div><button class="top-date" id="topDate"></button><button type="button" class="icon-button theme-toggle" id="themeToggle" aria-label="Switch to dark mode" title="Switch to dark mode"><span id="themeIcon">☾</span><span id="themeLabel">Dark mode</span></button><button class="icon-button bell-button" data-view="settings" aria-label="Reminders">♧<span id="reminderBadge" class="bell-badge hidden"></span></button></div>
+      </header>
+      <div class="content-wrap">
+        <div id="toast" class="toast" role="status"></div>
+        <section class="view active" id="view-overview"></section>
+        <section class="view" id="view-assistant"></section>
+        <section class="view" id="view-tasks"></section>
+        <section class="view" id="view-calendar"></section>
+        <section class="view" id="view-planning"></section>
+        <section class="view" id="view-documents"></section>
+        <section class="view" id="view-activity"></section>
+        <section class="view" id="view-settings"></section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">QUICK ACTION</div><h2 id="modalTitle">Add something</h2></div><button class="icon-button" id="closeModal" aria-label="Close">×</button></div><div id="modalContent"></div></div></div>
+  <script src="/assets/app.js?v=features1" defer></script>
+</body>
+</html>
