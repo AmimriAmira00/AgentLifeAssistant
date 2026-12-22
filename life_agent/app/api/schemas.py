@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 
 class TaskCreate(BaseModel):
@@ -59,6 +59,14 @@ class DocumentAsk(BaseModel):
 
 class GoogleCode(BaseModel):
     code: str = Field(min_length=1, max_length=2000)
+
+class AppSettingsUpdate(BaseModel):
+    llm_provider: str | None = None
+    ollama_model: str | None = Field(default=None, max_length=200)
+    ollama_base_url: str | None = Field(default=None, max_length=500)
+    gemini_api_key: str | None = Field(default=None, max_length=500)
+    gemini_model: str | None = Field(default=None, max_length=200)
+    embedding_provider: str | None = None
 
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)

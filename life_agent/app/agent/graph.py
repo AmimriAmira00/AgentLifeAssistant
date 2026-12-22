@@ -1,19 +1,18 @@
-from datetime import datetime
+﻿from datetime import datetime
 from langchain_core.messages import SystemMessage
-from langchain_ollama import ChatOllama
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 from sqlalchemy.orm import Session
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.state import AgentState
 from app.agent.tools.core import build_tools
-from app.config import settings
+from app.services.llm_service import build_chat_model
 
 def build_agent(db: Session, model=None):
     tools = build_tools(db)
-    llm = model or ChatOllama(model=settings.ollama_model, base_url=settings.ollama_base_url, temperature=0.2).bind_tools(tools)
-    if model is not None and hasattr(model, "bind_tools"):
-        llm = model.bind_tools(tools)
+    llm = model or build_chat_model(temperature=0.2)
+    if hasattr(llm, "bind_tools"):
+        llm = llm.bind_tools(tools)
     def agent_node(state: AgentState):
         system = SystemMessage(content=SYSTEM_PROMPT + f"\nToday's local date: {datetime.now().astimezone().date().isoformat()}.")
         messages = state["messages"]

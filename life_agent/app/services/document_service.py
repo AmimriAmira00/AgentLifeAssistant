@@ -1,24 +1,23 @@
-"""Local document ingestion and Q&A: extract text, embed in ChromaDB, answer with Ollama."""
+﻿"""Local document ingestion and Q&A: extract text, embed in ChromaDB, answer with configured LLM."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from uuid import uuid4
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database.models import Document
+from app.services.llm_service import build_chat_model, build_embeddings, message_text
 
 ALLOWED_TYPES = {".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".txt": "text/plain"}
 COLLECTION_NAME = "life_agent_docs"
 
 QA_SYSTEM = """You answer questions using ONLY the provided document excerpts.
-Cite the source as [filename · chunk N] after each claim you make from an excerpt.
+Cite the source as [filename ? chunk N] after each claim you make from an excerpt.
 If the excerpts do not contain the answer, say so plainly. Never invent facts.
 Be concise and warm."""
 
@@ -42,7 +41,7 @@ def _get_collection():
 def _get_embeddings():
     global _embeddings
     if _embeddings is None:
-        _embeddings = OllamaEmbeddings(model=settings.embedding_model, base_url=settings.ollama_base_url)
+        _embeddings = build_embeddings()
     return _embeddings
 
 
@@ -153,13 +152,61 @@ def answer(question: str, llm=None, top_k: int | None = None) -> str:
     context = "\n\n".join(
         f"[{hit['filename']} · chunk {hit['chunk_index']}]\n{hit['text']}" for hit in hits
     )
-    model = llm or ChatOllama(model=settings.ollama_model, base_url=settings.ollama_base_url, temperature=0.2)
+    model = llm or build_chat_model(temperature=0.2)
     response = model.invoke([
         SystemMessage(content=QA_SYSTEM),
         HumanMessage(content=f"Question: {question}\n\nDocument excerpts:\n{context}"),
     ])
-    content = response.content
-    return content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+    return message_text(response)
+
+
+def reindex_all(db: Session) -> int:
+    """Re-embed all stored documents with the currently configured embedding model.
+
+    Use after switching embedding providers (vector dimensions differ between providers).
+    """
+    global _collection, _embeddings
+    rows = db.query(Document).order_by(Document.id).all()
+    # ChromaDB fixes the vector dimension when a collection is first created,
+    # so the collection must be recreated when the embedding model changes.
+    import chromadb
+    from chromadb.config import Settings as ChromaSettings
+    client = chromadb.PersistentClient(
+        path=str(settings.chroma_persist_dir),
+        settings=ChromaSettings(anonymized_telemetry=False),
+    )
+    try:
+        client.delete_collection(COLLECTION_NAME)
+    except Exception:
+        pass
+    _collection = client.get_or_create_collection(COLLECTION_NAME, metadata={"hnsw:space": "cosine"})
+    collection = _collection
+    _embeddings = build_embeddings()
+    if not rows:
+        return 0
+    reindexed = 0
+    for row in rows:
+        stored = settings.upload_dir / row.stored_name
+        if not stored.exists():
+            continue
+        text = extract_text(stored)
+        chunks = [chunk for chunk in _splitter().split_text(text) if chunk.strip()]
+        if not chunks:
+            continue
+        vectors = _embeddings.embed_documents(chunks)
+        collection.upsert(
+            ids=[f"doc-{row.id}-{index}" for index in range(len(chunks))],
+            documents=chunks,
+            embeddings=vectors,
+            metadatas=[
+                {"document_id": str(row.id), "filename": row.filename, "chunk_index": index}
+                for index in range(len(chunks))
+            ],
+        )
+        row.chunk_count = len(chunks)
+        reindexed += 1
+    db.commit()
+    return reindexed
 
 
 def delete_document(db: Session, document_id: int) -> None:

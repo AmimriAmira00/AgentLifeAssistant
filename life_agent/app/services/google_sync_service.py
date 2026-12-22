@@ -23,6 +23,7 @@ SCOPES = [
 ]
 
 _oauth_state: str | None = None
+_oauth_code_verifier: str | None = None
 
 
 def is_configured() -> bool:
@@ -46,11 +47,13 @@ def _flow() -> Flow:
 
 
 def authorization_url() -> str:
-    global _oauth_state
+    global _oauth_state, _oauth_code_verifier
     if not is_configured():
         raise ValueError("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET before connecting.")
-    url, state = _flow().authorization_url(access_type="offline", prompt="consent", include_scopes=True)
+    flow = _flow()
+    url, state = flow.authorization_url(access_type="offline", prompt="consent", include_scopes=True)
     _oauth_state = state
+    _oauth_code_verifier = getattr(flow, "code_verifier", None)
     return url
 
 
@@ -60,15 +63,18 @@ def _save(credentials: Credentials) -> None:
 
 
 def exchange_code(code: str, state: str | None = None) -> dict:
-    global _oauth_state
+    global _oauth_state, _oauth_code_verifier
     if not is_configured():
         raise ValueError("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET before connecting.")
     if state is not None and _oauth_state is not None and state != _oauth_state:
         raise ValueError("Google authorization state did not match. Please try connecting again.")
     flow = _flow()
+    if _oauth_code_verifier:
+        flow.code_verifier = _oauth_code_verifier
     flow.fetch_token(code=code)
     _save(flow.credentials)
     _oauth_state = None
+    _oauth_code_verifier = None
     return status()
 
 

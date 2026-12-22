@@ -8,3 +8,4 @@ data/chroma/
 data/google_token.json
 uploads/*
 !uploads/.gitkeep
+data/app_settings.json

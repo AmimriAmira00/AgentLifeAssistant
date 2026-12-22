@@ -1,4 +1,4 @@
-import json
+﻿import json
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 from fastapi import FastAPI, Depends, HTTPException
@@ -11,11 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.agent.graph import run_agent
 from app.config import settings
-from app.api.schemas import ChatRequest, ConfirmRequest, EventCreate, EventUpdate, PlanApplyChanges, PlanApproval, PreferenceUpdate, ReminderCreate, TaskCreate, TaskUpdate
+from app.api.schemas import AppSettingsUpdate, ChatRequest, ConfirmRequest, EventCreate, EventUpdate, PlanApplyChanges, PlanApproval, PreferenceUpdate, ReminderCreate, TaskCreate, TaskUpdate
 from app.api.routes import documents as document_routes, integrations as integration_routes
 from app.database.database import get_db, init_db
 from app.database.models import ActivityLog, CalendarEvent, Conversation, Message, PendingAction, Reminder, Task, UserPreference
 from app.services import calendar_service, google_sync_service, planning_service, task_service, reminder_service
+from app.services.llm_service import chat_provider, chat_provider_label, chat_unavailable_message, embedding_provider, embedding_provider_label, message_text
+from app.services import app_settings_service
 
 app = FastAPI(title="Life Agent API", version="0.2.0")
 WEB_DIR = Path(__file__).resolve().parents[1] / "web"
@@ -39,7 +41,39 @@ def task_dict(t): return {"id":t.id,"title":t.title,"description":t.description,
 def event_dict(e): return {"id":e.id,"title":e.title,"description":e.description,"start_at":e.start_at,"end_at":e.end_at,"location":e.location,"source":e.source,"external_id":e.external_id,"is_flexible":e.is_flexible}
 
 @app.get("/api/health")
-def health(): return {"status":"ok"}
+def health():
+    return {
+        "status":"ok",
+        "llm_provider": chat_provider(),
+        "llm_label": chat_provider_label(),
+        "embedding_provider": embedding_provider(),
+        "embedding_label": embedding_provider_label(),
+    }
+
+@app.get("/api/app-settings")
+def get_app_settings():
+    return app_settings_service.public_settings()
+
+@app.put("/api/app-settings")
+def update_app_settings(data: AppSettingsUpdate):
+    updates = data.model_dump(exclude_unset=True)
+    provider = updates.get("llm_provider")
+    if provider is not None and provider not in {"ollama", "gemini"}:
+        raise HTTPException(400, "llm_provider must be 'ollama' or 'gemini'")
+    emb = updates.get("embedding_provider")
+    if emb is not None and emb not in {"", "ollama", "gemini"}:
+        raise HTTPException(400, "embedding_provider must be empty, 'ollama', or 'gemini'")
+    saved = app_settings_service.save_settings(updates)
+    return {
+        "ok": True,
+        "settings": app_settings_service.public_settings(),
+        "active": {
+            "llm_provider": chat_provider(),
+            "llm_label": chat_provider_label(),
+            "embedding_provider": embedding_provider(),
+            "embedding_label": embedding_provider_label(),
+        },
+    }
 
 @app.get("/api/tasks")
 def list_tasks(status: str | None = None, include_completed: bool = False, db: Session = Depends(get_db)):
@@ -181,6 +215,16 @@ def get_conversation(conversation_id:int, db:Session=Depends(get_db)):
     if not c: raise HTTPException(404,"Conversation not found")
     return {"id":c.id,"title":c.title,"messages":[{"role":m.role,"content":m.content,"created_at":m.created_at} for m in c.messages]}
 
+@app.delete("/api/conversations/{conversation_id}")
+def delete_conversation(conversation_id: int, db: Session = Depends(get_db)):
+    conversation = db.get(Conversation, conversation_id)
+    if not conversation:
+        raise HTTPException(404, "Conversation not found")
+    db.delete(conversation)
+    db.commit()
+    return {"ok": True}
+
+
 @app.post("/api/chat")
 def chat(data: ChatRequest, db: Session=Depends(get_db)):
     conversation=db.get(Conversation,data.conversation_id) if data.conversation_id else None
@@ -191,11 +235,9 @@ def chat(data: ChatRequest, db: Session=Depends(get_db)):
     db.add(Message(conversation_id=conversation.id,role="user",content=data.message));db.commit()
     try:
         result=run_agent(db,history+[HumanMessage(content=data.message)])
-        response=result["messages"][-1].content
-        if not isinstance(response,str): response=json.dumps(response,ensure_ascii=False)
+        response=message_text(result["messages"][-1])
     except Exception as e:
         db.rollback()
-        detail="Local Ollama is unavailable or the agent failed. Check that Ollama is running and the configured model is installed."
-        raise HTTPException(503,detail) from e
+        raise HTTPException(503, chat_unavailable_message()) from e
     db.add(Message(conversation_id=conversation.id,role="assistant",content=response));db.commit()
     return {"conversation_id":conversation.id,"response":response}

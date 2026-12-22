@@ -88,6 +88,13 @@ elif page=="Assistant":
     header("Your assistant", "Ask naturally. Tasks and calendar actions are handled through controlled tools.")
     st.caption("Only your messages and replies are stored in the transcript; internal tool steps are not shown.")
     if "chat_messages" not in st.session_state: st.session_state.chat_messages=[]
+    if st.button("＋ New chat", help="Clear this conversation and start fresh"):
+        old_id = st.session_state.get("conversation_id")
+        if old_id:
+            api("DELETE", f"/api/conversations/{old_id}")
+        st.session_state.chat_messages=[]
+        st.session_state.pop("conversation_id", None)
+        st.rerun()
     for msg in st.session_state.chat_messages: st.chat_message(msg["role"]).markdown(msg["content"])
     prompt=st.chat_input("Try: Add a high priority task to renew my passport…")
     if prompt:
@@ -210,6 +217,10 @@ elif page=="Documents":
             else: st.success(f"Indexed {result['filename']} into {result['chunk_count']} chunks.");st.rerun()
     docs,err=api("GET","/api/documents");show_error(err)
     st.subheader("Indexed documents")
+    if st.button("Re-index documents",help="Re-embed with the current embedding provider after switching providers"):
+        result,e=api("POST","/api/documents/reindex",json={})
+        if e: show_error(e)
+        else: st.success(f"Re-indexed {result['reindexed']} document(s) with {result['embedding_label']}.");st.rerun()
     if docs:
         for doc in docs:
             c1,c2=st.columns([5,1])
@@ -226,7 +237,7 @@ elif page=="Documents":
             result,e=api("POST","/api/documents/ask",json={"question":question})
             if e: show_error(e)
             else: st.markdown(f"<div class='card'>{result['answer']}</div>",unsafe_allow_html=True)
-    st.caption("Answers cite [filename · chunk N]. Embeddings use Ollama and ChromaDB on this machine.")
+    st.caption("Answers cite [filename · chunk N]. Embeddings use the configured provider; vectors stay in local ChromaDB. Use Re-index after switching providers.")
 elif page=="Activity":
     header("Activity history", "A transparent log of changes made in your local workspace.")
     data,err=api("GET","/api/activity");show_error(err)
@@ -234,8 +245,28 @@ elif page=="Activity":
         for a in data: st.markdown(f"<div class='card'><b>{a['action'].replace('.',' ').title()}</b> · {a.get('detail') or a['entity_type']}<br><span class='small'>{str(a['created_at'])[:19]}</span></div>",unsafe_allow_html=True)
     else: st.info("No activity recorded yet.")
 elif page=="Settings":
-    header("Settings", "Tune your assistant. Google Calendar sync is opt-in and stays single-user.")
-    st.caption("Ollama model configuration is managed with environment variables. Chat works when Ollama is running locally.")
+    header("Settings", "Tune your assistant. Provider changes apply to new messages immediately.")
+    st.subheader("Model provider")
+    app_settings, _ = api("GET", "/api/app-settings")
+    health, _ = api("GET", "/api/health")
+    if health:
+        st.caption(f"Active: {health.get('llm_label','configured model')} ? Embeddings: {health.get('embedding_label','configured embeddings')}")
+    with st.form("provider_form"):
+        provider = st.selectbox("Provider", ["ollama", "gemini"], index=0 if (app_settings or {}).get("llm_provider") != "gemini" else 1, format_func=lambda v: "Ollama (local/offline)" if v=="ollama" else "Gemini (Google AI Studio, faster)")
+        gemini_key = st.text_input("Gemini API key", value="", type="password", placeholder=(app_settings or {}).get("gemini_api_key_masked") or "AIza...")
+        gemini_model = st.text_input("Gemini model", value=(app_settings or {}).get("gemini_model") or "gemini-3.5-flash-lite")
+        ollama_model = st.text_input("Ollama model", value=(app_settings or {}).get("ollama_model") or "qwen3:4b")
+        ollama_url = st.text_input("Ollama URL", value=(app_settings or {}).get("ollama_base_url") or "http://localhost:11434")
+        st.caption("Leave Gemini API key blank to keep the saved key. Get a free key at https://aistudio.google.com/apikey")
+        if st.form_submit_button("Save provider settings", type="primary"):
+            body = {"llm_provider": provider, "gemini_model": gemini_model, "ollama_model": ollama_model, "ollama_base_url": ollama_url}
+            if gemini_key.strip():
+                body["gemini_api_key"] = gemini_key.strip()
+            res, e = api("PUT", "/api/app-settings", json=body)
+            show_error(e)
+            if not e:
+                st.success(f"Saved. Active provider: {((res or {}).get('active') or {}).get('llm_label', provider)}")
+                st.rerun()
     st.subheader("Google Calendar")
     google_panel()
     st.divider()
