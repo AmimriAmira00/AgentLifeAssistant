@@ -84,13 +84,13 @@ def build_embeddings():
                 "Run: pip install langchain-google-genai"
             ) from exc
         return GoogleGenerativeAIEmbeddings(
-            model=settings.gemini_embedding_model,
+            model=str(_runtime('gemini_embedding_model', settings.gemini_embedding_model) or settings.gemini_embedding_model),
             google_api_key=_require_gemini_key(),
         )
     from langchain_ollama import OllamaEmbeddings
 
     return OllamaEmbeddings(
-        model=settings.embedding_model,
+        model=str(_runtime('embedding_model', settings.embedding_model) or settings.embedding_model),
         base_url=str(_runtime("ollama_base_url", settings.ollama_base_url) or settings.ollama_base_url),
     )
 
@@ -127,15 +127,47 @@ def chat_provider_label() -> str:
 def embedding_provider_label() -> str:
     provider = embedding_provider()
     if provider == "gemini":
-        return f"Gemini ({settings.gemini_embedding_model})"
+        return f"Gemini ({_runtime('gemini_embedding_model', settings.gemini_embedding_model)})"
     return f"Ollama ({settings.embedding_model})"
 
 
-def chat_unavailable_message() -> str:
+def is_transient_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    markers = (
+        "429", "500", "502", "503", "504", "resource_exhausted", "unavailable",
+        "deadline_exceeded", "timeout", "timed out", "connection", "remoteprotocolerror",
+        "internal error", "try again",
+    )
+    return any(marker in text for marker in markers)
+
+
+def _error_hint(exc: Exception | None) -> str:
+    if exc is None:
+        return ""
+    text = str(exc)
+    key = str(_runtime("gemini_api_key", settings.gemini_api_key) or "")
+    if key:
+        text = text.replace(key, "<redacted>")
+    if "401" in text or "UNAUTHENTICATED" in text or "API key not valid" in text:
+        return " The saved Gemini API key is invalid — paste a fresh key in Settings."
+    if "429" in text or "RESOURCE_EXHAUSTED" in text or "quota" in text.lower():
+        return " Gemini rate limit or quota reached — wait a bit, or check your Google AI Studio quota."
+    if "404" in text and "model" in text.lower():
+        return " The configured Gemini model is unavailable — try another model in Settings."
+    if "thought_signature" in text:
+        return " This Gemini model needs thought-signature support — update langchain-google-genai to >=4."
+    if is_transient_error(exc):
+        return " Google's Gemini service returned a temporary error — try again in a moment."
+    short = " ".join(text.split())[:180]
+    return f" Details: {short}" if short else ""
+
+
+def chat_unavailable_message(exc: Exception | None = None) -> str:
     if chat_provider() == "gemini":
         return (
-            "Gemini is unavailable or the agent failed. Check GEMINI_API_KEY, GEMINI_MODEL, "
+            "Gemini is unavailable or the agent failed. Check the API key, model, "
             "and your internet connection, or switch LLM provider back to Ollama in Settings."
+            + _error_hint(exc)
         )
     return (
         "Local Ollama is unavailable or the agent failed. Check that Ollama is running and the "
@@ -143,11 +175,12 @@ def chat_unavailable_message() -> str:
     )
 
 
-def embedding_unavailable_message() -> str:
+def embedding_unavailable_message(exc: Exception | None = None) -> str:
     if embedding_provider() == "gemini":
         return (
-            "Could not embed this document with Gemini. Check GEMINI_API_KEY, "
-            "GEMINI_EMBEDDING_MODEL, and your internet connection."
+            "Could not embed this document with Gemini. Check the API key, "
+            "embedding model, and your internet connection."
+            + _error_hint(exc)
         )
     model = settings.embedding_model
     return (

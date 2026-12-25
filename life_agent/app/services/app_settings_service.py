@@ -21,6 +21,7 @@ DEFAULTS = {
     "gemini_api_key": settings.gemini_api_key,
     "gemini_model": settings.gemini_model,
     "embedding_provider": settings.embedding_provider or "",  # empty = follow llm provider
+    "app_auth_enabled": "true" if settings.app_auth_enabled else "false",
 }
 
 
@@ -81,4 +82,5 @@ def public_settings() -> dict[str, Any]:
         "gemini_api_key_set": bool(key.strip()),
         "gemini_api_key_masked": ("***" + key[-4:]) if len(key) > 4 else ("" if not key else "***"),
         "embedding_provider": data.get("embedding_provider", ""),
+        "app_auth_enabled": str(data.get("app_auth_enabled", "false")).lower() in {"1", "true", "yes"},
     }

@@ -10,13 +10,22 @@ settings.chroma_persist_dir.mkdir(parents=True, exist_ok=True)
 class Base(DeclarativeBase):
     pass
 
-_engine_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=_engine_args, future=True)
-if settings.database_url.startswith("sqlite"):
+_is_sqlite = settings.database_url.startswith("sqlite")
+_engine_args = {"check_same_thread": False, "timeout": 30} if _is_sqlite else {}
+engine = create_engine(settings.database_url, connect_args=_engine_args, pool_pre_ping=True, future=True)
+if _is_sqlite:
     @event.listens_for(engine, "connect")
-    def _enable_sqlite_foreign_keys(connection, _record):
-        cursor=connection.cursor()
+    def _enable_sqlite_pragmas(connection, _record):
+        cursor = connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=30000")
+        # WAL allows concurrent readers while a writer commits; skip for in-memory DBs.
+        if not settings.database_url.endswith(":memory:") and ":memory:" not in settings.database_url:
+            try:
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA synchronous=NORMAL")
+            except Exception:
+                pass
         cursor.close()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 

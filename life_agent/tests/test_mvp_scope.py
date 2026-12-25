@@ -495,12 +495,13 @@ def test_chat_transcript_contains_only_user_and_assistant_turns(db, client, monk
     assert db.query(Message).count() == 2
 
 
-def test_openapi_advertises_new_features_but_no_app_login(client):
+def test_openapi_advertises_new_features_and_optional_local_auth(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert "/api/documents" in paths
     assert "/api/documents/ask" in paths
     assert any(path.startswith("/api/integrations/google/") for path in paths)
-    assert not [
-        path for path in paths
-        if {"auth", "login"} & set(path.strip("/").split("/"))
-    ]
+    # Phase 4 optional local auth is exposed when enabled, never forced by default.
+    assert "/api/auth/status" in paths
+    assert "/api/auth/login" in paths
+    assert "/login" not in paths  # HTML login page is explicitly outside the OpenAPI schema
+    assert client.get("/api/auth/status").json()["enabled"] is False

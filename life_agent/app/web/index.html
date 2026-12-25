@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7f3"><title>Life Agent — your calm command center</title>
   <script>try{const t=localStorage.getItem('lifeagent-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark-mode',t==='dark')}catch{document.documentElement.dataset.theme='light';document.documentElement.classList.remove('dark-mode')}</script>
-  <link rel="stylesheet" href="/assets/styles.css?v=features6">
+  <link rel="stylesheet" href="/assets/styles.css?v=phase4">
 </head>
 <body>
   <div class="app-shell">
@@ -17,10 +17,17 @@
         <button class="nav-link" data-view="tasks"><span class="nav-icon">☷</span>Tasks<span class="nav-count" id="taskNavCount">0</span></button>
         <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
         <button class="nav-link" data-view="planning"><span class="nav-icon">◷</span>Daily plan</button>
+        <button class="nav-link" data-view="projects"><span class="nav-icon">◈</span>Projects</button>
+        <button class="nav-link" data-view="habits"><span class="nav-icon">⟳</span>Habits</button>
+        <button class="nav-link" data-view="insights"><span class="nav-icon">◔</span>Insights</button>
         <div class="side-label side-label-spaced">PERSONAL</div>
+        <button class="nav-link" data-view="inbox"><span class="nav-icon">&#9993;</span>Inbox</button>
         <button class="nav-link" data-view="documents"><span class="nav-icon">▣</span>Documents</button>
+        <button class="nav-link" data-view="proactive"><span class="nav-icon">◈</span>Proactive</button>
+        <button class="nav-link" data-view="memory"><span class="nav-icon">◕</span>Memory</button>
         <button class="nav-link" data-view="activity"><span class="nav-icon">↗</span>Activity</button>
         <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+        <button class="nav-link" data-view="security"><span class="nav-icon">⛨</span>Security &amp; data</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="privacy-card"><div class="privacy-icon">◉</div><div><b>Your data stays yours</b><span>Local & private by design</span></div><span class="privacy-check">✓</span></div>
@@ -41,15 +48,24 @@
         <section class="view" id="view-tasks"></section>
         <section class="view" id="view-calendar"></section>
         <section class="view" id="view-planning"></section>
+        <section class="view" id="view-projects"></section>
+        <section class="view" id="view-habits"></section>
+        <section class="view" id="view-insights"></section>
         <section class="view" id="view-documents"></section>
+        <section class="view" id="view-inbox"></section>
+        <section class="view" id="view-proactive"></section>
+        <section class="view" id="view-memory"></section>
         <section class="view" id="view-activity"></section>
         <section class="view" id="view-settings"></section>
+        <section class="view" id="view-security"></section>
       </div>
     </main>
   </div>
 
   <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">QUICK ACTION</div><h2 id="modalTitle">Add something</h2></div><button class="icon-button" id="closeModal" aria-label="Close">×</button></div><div id="modalContent"></div></div></div>
-  <script src="/assets/app.js?v=features6" defer></script>
+  <script src="/assets/phase3.js?v=phase4" defer></script>
+  <script src="/assets/phase4.js?v=phase4" defer></script>
+  <script src="/assets/app.js?v=phase4" defer></script>
 </body>
 </html>
 

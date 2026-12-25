@@ -57,7 +57,7 @@ async def upload_document(file: UploadFile = File(...), db: Session = Depends(ge
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         stored_path.unlink(missing_ok=True)
-        raise HTTPException(503, embedding_unavailable_message()) from exc
+        raise HTTPException(503, embedding_unavailable_message(exc)) from exc
     finally:
         await file.close()
 
@@ -72,7 +72,7 @@ def ask_documents(data: DocumentAsk, db: Session = Depends(get_db)):
     try:
         return {"answer": document_service.answer(data.question, top_k=data.top_k)}
     except Exception as exc:
-        raise HTTPException(503, chat_unavailable_message()) from exc
+        raise HTTPException(503, chat_unavailable_message(exc)) from exc
 
 
 @router.post("/reindex")
@@ -81,7 +81,7 @@ def reindex_documents(db: Session = Depends(get_db)):
         count = document_service.reindex_all(db)
         return {"reindexed": count, "embedding_label": embedding_provider_label()}
     except Exception as exc:
-        raise HTTPException(503, embedding_unavailable_message()) from exc
+        raise HTTPException(503, embedding_unavailable_message(exc)) from exc
 
 
 @router.delete("/{document_id}")
